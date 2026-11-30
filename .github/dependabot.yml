@@ -12,6 +12,12 @@ updates:
       # Keep noise low: one PR for all minor/patch bumps, separate PRs for majors
       nuget-minor-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # .NET platform packages follow only the target framework 
+      - dependency-name: "Microsoft.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.*"
+        update-types: ["version-update:semver-major"]
 
   # Frontend (Angular UI)
   - package-ecosystem: "npm"
@@ -39,6 +45,12 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
+    ignore:
+      # .NET base images must match the major target framework
+      - dependency-name: "mcr.microsoft.com/dotnet/aspnet"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "mcr.microsoft.com/dotnet/sdk"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "docker"
     directory: "/simulation-ui/IEC-104-UI"
     schedule:
