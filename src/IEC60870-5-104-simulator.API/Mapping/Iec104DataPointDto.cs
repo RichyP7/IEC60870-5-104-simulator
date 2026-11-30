@@ -15,7 +15,7 @@ public class Iec104DataPointDto
     public required Iec104DataTypes Iec104DataType { get; set; }
     public IecValueDto Value { get; set; } = new IecValueDto();
 
-    public SimulationModeDto Mode { get; set; }
+    public SimulationMode Mode { get; set; }
 
     // Simulation realism metadata
     public double? BaseValue { get; set; }
@@ -57,16 +57,4 @@ public record ScaledValueDto
 {
     public int Value { get; set; }
     public short ShortValue { get; set; }
-}
-public enum SimulationModeDto
-{
-    Static,
-    Periodic,
-    RandomWalk,
-    GaussianNoise,
-    PeriodicWave,
-    EnergyCounter,
-    CounterOnDemand,
-    Profile,
-    CommandResponse,
 }

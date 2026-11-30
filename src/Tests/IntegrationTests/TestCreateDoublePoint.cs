@@ -28,7 +28,7 @@ public class TestCreateDoublePoint : BaseWebApplication
         var toCreate = new Iec104DataPointDto
         {
             Id = "TestCreateDoublePoint",
-            Mode = SimulationModeDto.Periodic,
+            Mode = SimulationMode.Periodic,
             ObjectAddress = 20,
             StationaryAddress = 21,
             Iec104DataType = Iec104DataTypes.M_DP_NA_1,

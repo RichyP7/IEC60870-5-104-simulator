@@ -65,7 +65,7 @@ namespace IEC60870_5_104_simulator.API.Mapping
             ObjectAddress = src.Address.ObjectAddress,
             Iec104DataType = src.Iec104DataType,
             Value = src.Value != null ? src.Value.ToDto() : new IecValueDto(),
-            Mode = (SimulationModeDto)src.Mode,
+            Mode = src.Mode,
             BaseValue = src.BaseValue,
             MinValue = src.MinValue,
             MaxValue = src.MaxValue,

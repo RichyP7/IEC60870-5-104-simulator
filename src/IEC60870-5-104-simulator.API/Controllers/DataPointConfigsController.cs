@@ -46,7 +46,7 @@ namespace IEC60870_5_104_simulator.API.Controllers
         }
 
         [HttpPut("{idStationary}/{idObject}/simulation-mode")]
-        public IActionResult SetSimulationMode([FromRoute] int idStationary, [FromRoute] int idObject, [FromBody] SimulationModeDto simulationMode)
+        public IActionResult SetSimulationMode([FromRoute] int idStationary, [FromRoute] int idObject, [FromBody] SimulationMode simulationMode)
         {
             try
             {

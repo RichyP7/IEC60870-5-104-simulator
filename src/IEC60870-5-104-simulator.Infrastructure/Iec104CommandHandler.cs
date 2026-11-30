@@ -1,4 +1,4 @@
-﻿using IEC60870_5_104_simulator.Domain;
+using IEC60870_5_104_simulator.Domain;
 using IEC60870_5_104_simulator.Domain.Interfaces;
 using IEC60870_5_104_simulator.Domain.ValueTypes;
 using IEC60870_5_104_simulator.Infrastructure.Interfaces;
@@ -46,7 +46,7 @@ namespace IEC60870_5_104_simulator.Infrastructure
         {
             try
             {
-                if (IsNonCommandType(asdu))
+                if (!((Iec104DataTypes)asdu.TypeId).IsCommandType())
                     return false;
                 AcknowledgeConfiguredCommands(asdu);
                 List<InformationObject> responses = GetGeneratedResponses(asdu);
@@ -101,11 +101,6 @@ namespace IEC60870_5_104_simulator.Infrastructure
                 responseInformationObjects.Add(response);
             }
             return responseInformationObjects;
-        }
-
-        private static bool IsNonCommandType(ASDU asdu)
-        {
-            return (int)asdu.TypeId < 45 || (int)asdu.TypeId > 107;
         }
 
         private void SendGeneratedResponses(List<InformationObject> responses, int ca)

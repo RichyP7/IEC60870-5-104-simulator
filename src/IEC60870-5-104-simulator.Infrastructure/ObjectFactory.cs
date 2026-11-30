@@ -1,9 +1,9 @@
-﻿using IEC60870_5_104_simulator.Domain;
+using IEC60870_5_104_simulator.Domain;
+using IEC60870_5_104_simulator.Domain.Interfaces;
 using IEC60870_5_104_simulator.Domain.ValueTypes;
 using IEC60870_5_104_simulator.Infrastructure.Interfaces;
 using IEC60870_5_104_simulator.Infrastructure.Simulation;
 using lib60870.CS101;
-using IEC60870_5_104_simulator.Domain.Interfaces;
 
 namespace IEC60870_5_104_simulator.Infrastructure
 {
@@ -20,206 +20,97 @@ namespace IEC60870_5_104_simulator.Infrastructure
             _registry = registry;
             _strategies = new Dictionary<SimulationMode, ISimulationStrategy>
             {
-                [SimulationMode.GaussianNoise]  = new GaussianNoiseStrategy(_random),
-                [SimulationMode.PeriodicWave]    = new PeriodicWaveStrategy(_random),
-                [SimulationMode.RandomWalk]      = new RandomWalkStrategy(_random),
+                [SimulationMode.GaussianNoise] = new GaussianNoiseStrategy(_random),
+                [SimulationMode.PeriodicWave]  = new PeriodicWaveStrategy(_random),
+                [SimulationMode.RandomWalk]    = new RandomWalkStrategy(_random),
             };
         }
 
         public InformationObject CreateRandomInformationObject(Iec104DataPoint dp)
         {
-            if (_strategies.TryGetValue(dp.Mode, out var strategy))
-                return ApplyStrategy(dp, strategy);
+            // Strategies are numeric, so discrete types fall back to a random toggle.
+            if (!_strategies.TryGetValue(dp.Mode, out var strategy) || !dp.Iec104DataType.IsAnalogOrStep())
+                return CreateWithValue(dp, RandomValue(dp.Iec104DataType));
 
-            return CreatePurelyRandomObject(dp);
+            double raw = strategy.ComputeValue(dp, GetCurrentNumericValue(dp));
+            return CreateWithValue(dp, ValueFromNumber(dp.Iec104DataType, Clamp(dp, raw)));
         }
 
         public InformationObject CreateInformationObjectWithValue(Iec104DataPoint dp, IecValueObject value)
         {
-            switch (dp.Iec104DataType)
-            {
-                case Iec104DataTypes.M_ST_NA_1:
-                case Iec104DataTypes.M_ST_TA_1:
-                case Iec104DataTypes.M_ST_TB_1:
-                    return _template.GetStepposition(dp.Address.ObjectAddress, value, dp.Iec104DataType);
-                case Iec104DataTypes.M_SP_NA_1:
-                case Iec104DataTypes.M_SP_TA_1:
-                case Iec104DataTypes.M_SP_TB_1:
-                    return _template.GetSinglePoint(dp.Address.ObjectAddress, value, dp.Iec104DataType);
-                case Iec104DataTypes.M_DP_NA_1:
-                case Iec104DataTypes.M_DP_TA_1:
-                case Iec104DataTypes.M_DP_TB_1:
-                    return _template.GetDoublePoint(dp.Address.ObjectAddress, (IecDoublePointValueObject)value, dp.Iec104DataType);
-                case Iec104DataTypes.M_ME_NB_1:
-                case Iec104DataTypes.M_ME_TB_1:
-                case Iec104DataTypes.M_ME_TE_1:
-                    return _template.GetMeasuredValueScaled(dp.Address.ObjectAddress, (IecValueScaledObject)value, dp.Iec104DataType);
-                case Iec104DataTypes.M_ME_NC_1:
-                case Iec104DataTypes.M_ME_TC_1:
-                case Iec104DataTypes.M_ME_TF_1:
-                    return _template.GetMeasuredValueShort(dp.Address.ObjectAddress, (IecValueFloatObject)value, dp.Iec104DataType);
-                case Iec104DataTypes.M_ME_NA_1:
-                case Iec104DataTypes.M_ME_TA_1:
-                case Iec104DataTypes.M_ME_ND_1:
-                    return _template.GetMeasuredValueNormalized(dp.Address.ObjectAddress, (IecValueFloatObject)value, dp.Iec104DataType);
-                default:
-                    throw new NotImplementedException($"{dp.Iec104DataType} is not implemented");
-            }
+            return Wrap(dp, value);
         }
-
-        // -----------------------------------------------------------------------
-        // Strategy dispatch
-        // -----------------------------------------------------------------------
 
         /// <summary>
-        /// Applies a simulation strategy to compute a value and wraps it into an InformationObject.
-        /// Strategies are numeric, so discrete types (M_SP_*, M_DP_*) fall back to purely random.
+        /// The one place that maps an IEC-104 type to a lib60870 information object.
         /// </summary>
-        private InformationObject ApplyStrategy(Iec104DataPoint dp, ISimulationStrategy strategy)
+        private InformationObject Wrap(Iec104DataPoint dp, IecValueObject value) => dp.Iec104DataType switch
         {
-            if (!dp.Iec104DataType.IsAnalogOrStep())
-                return CreatePurelyRandomObject(dp);
+            Iec104DataTypes.M_ST_NA_1 or Iec104DataTypes.M_ST_TA_1 or Iec104DataTypes.M_ST_TB_1
+                => _template.GetStepposition(dp.Address.ObjectAddress, value, dp.Iec104DataType),
 
-            double currentValue = GetCurrentNumericValue(dp);
-            double raw = strategy.ComputeValue(dp, currentValue);
-            double min = dp.Iec104DataType.IsStepPosition() ? dp.MinValue ?? -64  : dp.MinValue ?? double.MinValue;
-            double max = dp.Iec104DataType.IsStepPosition() ? dp.MaxValue ?? 63   : dp.MaxValue ?? double.MaxValue;
-            double clamped = Math.Clamp(raw, min, max);
-            return PersistAndWrapAnalog(dp, clamped);
+            Iec104DataTypes.M_SP_NA_1 or Iec104DataTypes.M_SP_TA_1 or Iec104DataTypes.M_SP_TB_1
+                => _template.GetSinglePoint(dp.Address.ObjectAddress, value, dp.Iec104DataType),
+
+            Iec104DataTypes.M_DP_NA_1 or Iec104DataTypes.M_DP_TA_1 or Iec104DataTypes.M_DP_TB_1
+                => _template.GetDoublePoint(dp.Address.ObjectAddress, (IecDoublePointValueObject)value, dp.Iec104DataType),
+
+            Iec104DataTypes.M_ME_NB_1 or Iec104DataTypes.M_ME_TB_1 or Iec104DataTypes.M_ME_TE_1
+                => _template.GetMeasuredValueScaled(dp.Address.ObjectAddress, (IecValueScaledObject)value, dp.Iec104DataType),
+
+            Iec104DataTypes.M_ME_NC_1 or Iec104DataTypes.M_ME_TC_1 or Iec104DataTypes.M_ME_TF_1
+                => _template.GetMeasuredValueShort(dp.Address.ObjectAddress, (IecValueFloatObject)value, dp.Iec104DataType),
+
+            Iec104DataTypes.M_ME_NA_1 or Iec104DataTypes.M_ME_TA_1 or Iec104DataTypes.M_ME_ND_1
+                => _template.GetMeasuredValueNormalized(dp.Address.ObjectAddress, (IecValueFloatObject)value, dp.Iec104DataType),
+
+            _ => throw new NotImplementedException($"{dp.Iec104DataType} is not implemented")
+        };
+
+        /// <summary>Persists the value so the next tick and the UI see it, then wraps it for the wire.</summary>
+        private InformationObject CreateWithValue(Iec104DataPoint dp, IecValueObject value)
+        {
+            _registry.SetValue(dp.Address, value);
+            return Wrap(dp, value);
         }
 
         // -----------------------------------------------------------------------
-        // Value wrapping: persists to repository and builds InformationObject
+        // Value construction
         // -----------------------------------------------------------------------
 
-        /// <summary>
-        /// Persists <paramref name="value"/> to the repository and wraps it in the correct
-        /// lib60870 InformationObject for the data point's type.
-        /// Handles all analog (M_ME_*) and step-position (M_ST_*) types.
-        /// </summary>
-        private InformationObject PersistAndWrapAnalog(Iec104DataPoint dp, double value)
+        /// <summary>Wraps a computed number in the value object that matches the datapoint's type.</summary>
+        private static IecValueObject ValueFromNumber(Iec104DataTypes type, double value)
         {
-            switch (dp.Iec104DataType)
-            {
-                case Iec104DataTypes.M_ME_NC_1:
-                case Iec104DataTypes.M_ME_TC_1:
-                case Iec104DataTypes.M_ME_TF_1:
-                    var floatVal = new IecValueFloatObject((float)value);
-                    _registry.SetValue(dp.Address, floatVal);
-                    return _template.GetMeasuredValueShort(dp.Address.ObjectAddress, floatVal, dp.Iec104DataType);
+            if (type.IsStepPosition())      return new IecIntValueObject((int)Math.Round(value));
+            if (type.IsScaledMeasurement()) return new IecValueScaledObject(new ScaledValueRecord((int)value));
+            if (type.IsFloatValue())        return new IecValueFloatObject((float)value);
 
-                case Iec104DataTypes.M_ME_NB_1:
-                case Iec104DataTypes.M_ME_TB_1:
-                case Iec104DataTypes.M_ME_TE_1:
-                    var scaledVal = new IecValueScaledObject(new ScaledValueRecord((int)value));
-                    _registry.SetValue(dp.Address, scaledVal);
-                    return _template.GetMeasuredValueScaled(dp.Address.ObjectAddress, scaledVal, dp.Iec104DataType);
-
-                case Iec104DataTypes.M_ME_NA_1:
-                case Iec104DataTypes.M_ME_TA_1:
-                case Iec104DataTypes.M_ME_ND_1:
-                    var normVal = new IecValueFloatObject((float)value);
-                    _registry.SetValue(dp.Address, normVal);
-                    return _template.GetMeasuredValueNormalized(dp.Address.ObjectAddress, normVal, dp.Iec104DataType);
-
-                case Iec104DataTypes.M_ST_NA_1:
-                case Iec104DataTypes.M_ST_TA_1:
-                case Iec104DataTypes.M_ST_TB_1:
-                    int stepVal = (int)Math.Round(value);
-                    _registry.SetValue(dp.Address, new IecIntValueObject(stepVal));
-                    return _template.GetStepposition(dp.Address.ObjectAddress, new IecIntValueObject(stepVal), dp.Iec104DataType);
-
-                default:
-                    return CreatePurelyRandomObject(dp);
-            }
+            throw new NotImplementedException($"{type} has no numeric representation");
         }
 
-        // -----------------------------------------------------------------------
-        // Pure random (no simulation mode / fallback)
-        // -----------------------------------------------------------------------
-
-        private InformationObject CreatePurelyRandomObject(Iec104DataPoint dp)
+        /// <summary>The value used when no simulation strategy applies to the datapoint's type.</summary>
+        private IecValueObject RandomValue(Iec104DataTypes type)
         {
-            switch (dp.Iec104DataType)
-            {
-                case Iec104DataTypes.M_ST_NA_1:
-                case Iec104DataTypes.M_ST_TA_1:
-                case Iec104DataTypes.M_ST_TB_1:
-                    int stepValue = CreateRandomStepValue(dp.Address);
-                    return _template.GetStepposition(dp.Address.ObjectAddress, new IecIntValueObject(stepValue), dp.Iec104DataType);
+            if (type.IsStepPosition())
+                return new IecIntValueObject(_random.Next(StepPositionConst.STEP_POSITION_MIN, StepPositionConst.STEP_POSITION_MAX));
+            if (type.IsSinglePoint())
+                return new IecSinglePointValueObject(_random.NextDouble() >= 0.5);
+            if (type.IsDoublePoint())
+                return new IecDoublePointValueObject(_random.NextDouble() >= 0.5 ? IecDoublePointValue.OFF : IecDoublePointValue.ON);
+            if (type.IsScaledMeasurement())
+                return new IecValueScaledObject(new ScaledValueRecord(_random.Next()));
+            if (type.IsFloatValue())
+                return new IecValueFloatObject(NextFloat(_random));
 
-                case Iec104DataTypes.M_SP_NA_1:
-                case Iec104DataTypes.M_SP_TA_1:
-                case Iec104DataTypes.M_SP_TB_1:
-                    bool spValue = CreateSinglePointValue(dp.Address);
-                    return _template.GetSinglePoint(dp.Address.ObjectAddress, new IecSinglePointValueObject(spValue), dp.Iec104DataType);
-
-                case Iec104DataTypes.M_DP_NA_1:
-                case Iec104DataTypes.M_DP_TA_1:
-                case Iec104DataTypes.M_DP_TB_1:
-                    IecDoublePointValue dpValue = CreateDoublePointValue(dp.Address);
-                    return _template.GetDoublePoint(dp.Address.ObjectAddress, new IecDoublePointValueObject(dpValue), dp.Iec104DataType);
-
-                case Iec104DataTypes.M_ME_NB_1:
-                case Iec104DataTypes.M_ME_TB_1:
-                case Iec104DataTypes.M_ME_TE_1:
-                    int scaled = CreateRandomScaledValue(dp.Address);
-                    return _template.GetMeasuredValueScaled(dp.Address.ObjectAddress, new IecValueScaledObject(new ScaledValueRecord(scaled)), dp.Iec104DataType);
-
-                case Iec104DataTypes.M_ME_NC_1:
-                case Iec104DataTypes.M_ME_TC_1:
-                case Iec104DataTypes.M_ME_TF_1:
-                    float floatValue = CreateRandomFloat(dp.Address);
-                    return _template.GetMeasuredValueShort(dp.Address.ObjectAddress, new IecValueFloatObject(floatValue), dp.Iec104DataType);
-
-                case Iec104DataTypes.M_ME_NA_1:
-                case Iec104DataTypes.M_ME_TA_1:
-                case Iec104DataTypes.M_ME_ND_1:
-                    float normalizedValue = CreateRandomFloat(dp.Address);
-                    return _template.GetMeasuredValueNormalized(dp.Address.ObjectAddress, new IecValueFloatObject(normalizedValue), dp.Iec104DataType);
-
-                default:
-                    throw new NotImplementedException($"{dp.Iec104DataType} is not implemented");
-            }
+            throw new NotImplementedException($"{type} is not implemented");
         }
 
-        // -----------------------------------------------------------------------
-        // Low-level random value generators (persist to repository)
-        // -----------------------------------------------------------------------
-
-        private float CreateRandomFloat(IecAddress address)
+        private static double Clamp(Iec104DataPoint dp, double value)
         {
-            float value = NextFloat(_random);
-            _registry.SetValue(address, new IecValueFloatObject(value));
-            return value;
-        }
-
-        private int CreateRandomScaledValue(IecAddress address)
-        {
-            int value = _random.Next();
-            _registry.SetValue(address, new IecIntValueObject(value));
-            return value;
-        }
-
-        private bool CreateSinglePointValue(IecAddress address)
-        {
-            bool value = _random.NextDouble() >= 0.5;
-            _registry.SetValue(address, new IecSinglePointValueObject(value));
-            return value;
-        }
-
-        private IecDoublePointValue CreateDoublePointValue(IecAddress address)
-        {
-            IecDoublePointValue value = _random.NextDouble() >= 0.5 ? IecDoublePointValue.OFF : IecDoublePointValue.ON;
-            _registry.SetValue(address, new IecDoublePointValueObject(value));
-            return value;
-        }
-
-        private int CreateRandomStepValue(IecAddress address)
-        {
-            int value = _random.Next(-64, 63);
-            _registry.SetValue(address, new IecIntValueObject(value));
-            return value;
+            bool isStep = dp.Iec104DataType.IsStepPosition();
+            double min = dp.MinValue ?? (isStep ? StepPositionConst.STEP_POSITION_MIN : double.MinValue);
+            double max = dp.MaxValue ?? (isStep ? StepPositionConst.STEP_POSITION_MAX : double.MaxValue);
+            return Math.Clamp(value, min, max);
         }
 
         // -----------------------------------------------------------------------
@@ -228,21 +119,16 @@ namespace IEC60870_5_104_simulator.Infrastructure
 
         private double GetCurrentNumericValue(Iec104DataPoint dp)
         {
-            try
-            {
-                var stored = _registry.Get(dp.Address);
-                return stored.Value switch
-                {
-                    IecValueScaledObject sv => sv.Value.Value,
-                    IecValueFloatObject fv  => fv.Value,
-                    IecIntValueObject iv    => iv.Value,
-                    _                       => dp.BaseValue ?? 0.0
-                };
-            }
-            catch
-            {
+            if (!_registry.Contains(dp.Address))
                 return dp.BaseValue ?? 0.0;
-            }
+
+            return _registry.Get(dp.Address).Value switch
+            {
+                IecValueScaledObject sv => sv.Value.Value,
+                IecValueFloatObject fv  => fv.Value,
+                IecIntValueObject iv    => iv.Value,
+                _                       => dp.BaseValue ?? 0.0
+            };
         }
 
         private static float NextFloat(Random random)

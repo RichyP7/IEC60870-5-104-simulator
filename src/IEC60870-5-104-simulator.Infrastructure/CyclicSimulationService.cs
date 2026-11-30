@@ -1,4 +1,4 @@
-﻿using IEC60870_5_104_simulator.Domain;
+using IEC60870_5_104_simulator.Domain;
 using IEC60870_5_104_simulator.Domain.Interfaces;
 using IEC60870_5_104_simulator.Domain.ValueTypes;
 using IEC60870_5_104_simulator.Infrastructure.Interfaces;
@@ -73,7 +73,7 @@ namespace IEC60870_5_104_simulator.Infrastructure
             catch (KeyNotFoundException)
             {
                 _logger.LogDebug(
-                    "Skipping datapoint Ca={Ca} Oa={Oa}: no longer present in the value repository (probably deleted)",
+                    "Skipping datapoint Ca={Ca} Oa={Oa}: no longer present in the registry (probably deleted)",
                     dp.Address.StationaryAddress, dp.Address.ObjectAddress);
             }
             catch (Exception ex)
@@ -86,14 +86,14 @@ namespace IEC60870_5_104_simulator.Infrastructure
 
         /// <summary>
         /// Computes the next counter value using the linked power point's current reading,
-        /// clamps to configured bounds, persists to the repository, and returns the new value object.
+        /// clamps to configured bounds, persists to the registry, and returns the new value object.
         /// </summary>
         private IecValueObject AccumulateCounter(
             Iec104DataPoint dp,
             Dictionary<string, Iec104DataPoint> pointsById,
             int cycleTimeMs)
         {
-            // Read current accumulated value from repo.
+            // Read the current accumulated value from the registry.
             double current = ExtractNumericValue(_registry.Get(dp.Address).Value) ?? dp.BaseValue ?? 0.0;
             double powerKw = 0.0;
             if (!string.IsNullOrEmpty(dp.LinkedDataPointId))
@@ -147,30 +147,18 @@ namespace IEC60870_5_104_simulator.Infrastructure
             var currentAsdu = list.Last();
             if (currentAsdu.NumberOfElements >= MaxInformationObjectsPerASDU)
             {
-                var newAsdu = _dispatcher.CreateAsdu(currentAsdu.Ca, CauseOfTransmission.PERIODIC);
-                list.Add(newAsdu);
-                currentAsdu = newAsdu;
+                currentAsdu = _dispatcher.CreateAsdu(currentAsdu.Ca, CauseOfTransmission.PERIODIC);
+                list.Add(currentAsdu);
             }
             currentAsdu.AddInformationObject(ioa);
         }
 
         /// <summary>
-        /// Creates an InformationObject for <paramref name="dataPoint"/>, persisting the new value to
-        /// the repository, and appends it to the appropriate ASDU in <paramref name="asduLists"/>.
-        /// Splits into a new ASDU when the current one is full.
+        /// Creates an InformationObject for <paramref name="dataPoint"/>, persisting the new value,
+        /// and appends it to the appropriate ASDU in <paramref name="asduLists"/>.
         /// </summary>
         private void AddInformationObjectToAsdus(Dictionary<(int Ca, Iec104DataTypes TypeId), List<ASDU>> asduLists, Iec104DataPoint dataPoint)
         {
-            var list = asduLists[(dataPoint.Address.StationaryAddress, dataPoint.Iec104DataType)];
-            var currentAsdu = list.Last();
-
-            if (currentAsdu.NumberOfElements >= MaxInformationObjectsPerASDU)
-            {
-                var newAsdu = _dispatcher.CreateAsdu(currentAsdu.Ca, CauseOfTransmission.PERIODIC);
-                list.Add(newAsdu);
-                currentAsdu = newAsdu;
-            }
-
             InformationObject ioa = dataPoint.Mode switch
             {
                 SimulationMode.Periodic => _factory.CreateInformationObjectWithValue(
@@ -178,13 +166,14 @@ namespace IEC60870_5_104_simulator.Infrastructure
                 SimulationMode.Profile => CreateProfileInformationObject(dataPoint),
                 _ => _factory.CreateRandomInformationObject(dataPoint)
             };
-            currentAsdu.AddInformationObject(ioa);
+
+            AppendToAsdus(asduLists, dataPoint, ioa);
         }
 
         /// <summary>
         /// Advances the profile index for this datapoint and returns the next value from its inline
-        /// ProfileValues array. Persists the value to the repository and wraps the index.
-        /// Falls back to the current repository value when ProfileValues is empty.
+        /// ProfileValues array. Persists the value to the registry and wraps the index.
+        /// Falls back to the stored value when ProfileValues is empty.
         /// </summary>
         private InformationObject CreateProfileInformationObject(Iec104DataPoint dataPoint)
         {
@@ -205,7 +194,7 @@ namespace IEC60870_5_104_simulator.Infrastructure
         private static IEnumerable<Iec104DataPoint> GetNonCounterCyclicDataPoints(IEnumerable<Iec104DataPoint> datapoints)
         {
             // EnergyCounter and CounterOnDemand are intentionally excluded here — they must be
-            // computed in a separate phase after all linked power-point values are fresh in the repo.
+            // computed in a separate phase after all linked power-point values are fresh in the registry.
             return datapoints.Where(dp =>
                 !dp.Frozen &&
                 dp.Mode is SimulationMode.RandomWalk
@@ -217,23 +206,19 @@ namespace IEC60870_5_104_simulator.Infrastructure
 
         private IEnumerable<KeyValuePair<(int Ca, Iec104DataTypes TypeId), ASDU>> CreateDistinctAsdus(IEnumerable<Iec104DataPoint> datapoints)
         {
-            List<KeyValuePair<(int Ca, Iec104DataTypes TypeId), ASDU>> asdusPerTypeandCa = new();
-            foreach (var groupByStationAndType in
-                    datapoints
-                    .GroupBy(x => new { x.Address?.StationaryAddress, x.Iec104DataType })
-                    .Select(g => new { station = g.First().Address.StationaryAddress, iectype = g.First().Iec104DataType }))
-            {
-                ASDU newAsdu = _dispatcher.CreateAsdu(groupByStationAndType.station, CauseOfTransmission.PERIODIC);
-                asdusPerTypeandCa.Add(new KeyValuePair<(int, Iec104DataTypes), ASDU>((groupByStationAndType.station, groupByStationAndType.iectype), newAsdu));
-            }
-            return asdusPerTypeandCa;
+            return datapoints
+                .GroupBy(dp => (Ca: dp.Address.StationaryAddress, TypeId: dp.Iec104DataType))
+                .Select(g => new KeyValuePair<(int Ca, Iec104DataTypes TypeId), ASDU>(
+                    g.Key,
+                    _dispatcher.CreateAsdu(g.Key.Ca, CauseOfTransmission.PERIODIC)))
+                .ToList();
         }
 
         private static IecValueObject CreateValueObjectFromProfile(Iec104DataTypes dataType, float profileValue)
         {
-            if (dataType.IsFloatValue())        return new IecValueFloatObject(profileValue);
-            if (dataType.IsScaledMeasurement()) return new IecValueScaledObject(new ScaledValueRecord((int)profileValue));
-            if (dataType.IsStepPosition())      return new IecIntValueObject((int)profileValue);
+            if (dataType.IsStepPosition() || dataType.IsScaledMeasurement() || dataType.IsFloatValue())
+                return IecValueFactory.FromNumber(dataType, profileValue);
+
             throw new NotSupportedException($"PredefinedProfile mode is not supported for data type {dataType}");
         }
     }

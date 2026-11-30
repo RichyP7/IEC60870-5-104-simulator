@@ -1,4 +1,4 @@
-﻿using IEC60870_5_104_simulator.Domain;
+using IEC60870_5_104_simulator.Domain;
 using IEC60870_5_104_simulator.Domain.Interfaces;
 using IEC60870_5_104_simulator.Domain.Service;
 using IEC60870_5_104_simulator.Infrastructure.Interfaces;
@@ -20,7 +20,6 @@ namespace IEC60870_5_104_simulator.Infrastructure
         private readonly ICyclicSimulationService _cyclicSimulation;
         private readonly ILogger<Iec104Service> _logger;
 
-        private bool _connected = false;
         private int _activeClientCount = 0;
 
         public Iec104Service(
@@ -67,7 +66,7 @@ namespace IEC60870_5_104_simulator.Infrastructure
             return Task.FromResult(sentCount);
         }
 
-        public bool ConnectionEstablished() => _connected;
+        public bool ConnectionEstablished() => _activeClientCount > 0;
 
         public int GetActiveClientCount() => _activeClientCount;
 
@@ -111,15 +110,9 @@ namespace IEC60870_5_104_simulator.Infrastructure
         {
             _logger.LogInformation("connection event ({type}): {adress}", eventType.ToString(), connection.RemoteEndpoint.Address.ToString());
             if (eventType == ClientConnectionEvent.OPENED)
-            {
-                _connected = true;
                 Interlocked.Increment(ref _activeClientCount);
-            }
             else if (eventType == ClientConnectionEvent.CLOSED)
-            {
-                int newCount = Interlocked.Decrement(ref _activeClientCount);
-                _connected = newCount > 0;
-            }
+                Interlocked.Decrement(ref _activeClientCount);
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿using IEC60870_5_104_simulator.API.Mapping;
+using IEC60870_5_104_simulator.API.Mapping;
 using IEC60870_5_104_simulator.Domain;
 using IEC60870_5_104_simulator.Domain.Interfaces;
 using IEC60870_5_104_simulator.Domain.ValueTypes;
@@ -29,7 +29,6 @@ public class DataPointConfigService
 
     public Iec104DataPointDto UpdateSimulationMode(IecAddress address, SimulationMode mode)
     {
-        _registry.Get(address);
         _registry.SetMode(address, mode);
         return _registry.Get(address).ToDto();
     }
@@ -66,7 +65,7 @@ public class DataPointConfigService
         if (dto.LinkedDataPointId != null)
             dp.LinkedDataPointId = dto.LinkedDataPointId;
 
-        // Persist the submitted value into the repository object. Without this the new
+        // Persist the submitted value into the registry. Without this the new
         // value is only transmitted once (spontaneous frame) while the simulation loop
         // and all UI reads keep working on the old stored value.
         if (HasValue(dto.Value))
