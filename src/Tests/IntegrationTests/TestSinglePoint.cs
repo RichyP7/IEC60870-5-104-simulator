@@ -82,7 +82,7 @@ public sealed class TestSinglePoint: BaseWebApplication
 			{
 				SinglePointValue = new SinglePointValueDto() { Value = true}
 			},
-			Mode = SimulationModeDto.Static
+			Mode = SimulationMode.Static
 		};
         var valueResponse = await client.PostAsJsonAsync($"/api/DataPointValues/{Sa}/{Oa}", dto);
 	    valueResponse.EnsureSuccessStatusCode();

@@ -52,4 +52,13 @@ public static class Iec104DataTypeExtensions
     public static bool IsAnalogOrStep(this Iec104DataTypes t) =>
         t.IsStepPosition() || t.IsScaledMeasurement() ||
         t.IsShortFloatMeasurement() || t.IsNormalizedMeasurement();
+
+    /// <summary>
+    /// True for the control-direction types a client may send us
+    /// </summary>
+    public static bool IsCommandType(this Iec104DataTypes t) =>
+        (int)t is >= FirstCommandTypeId and <= LastCommandTypeId;
+
+    private const int FirstCommandTypeId = 45;
+    private const int LastCommandTypeId = 107;
 }
