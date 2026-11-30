@@ -7,12 +7,8 @@ namespace IEC60870_5_104_simulator.API.Controllers
     [Route("api/[controller]")]
     public class SimulationEngineStateController : ControllerBase
     {
-
-        private readonly ILogger<SimulationEngineStateController> _logger;
-
-        public SimulationEngineStateController(ILogger<SimulationEngineStateController> logger, SimulationEngine simulationEngine)
+        public SimulationEngineStateController(SimulationEngine simulationEngine)
         {
-            _logger = logger;
             this.simulationEngine = simulationEngine;
         }
 

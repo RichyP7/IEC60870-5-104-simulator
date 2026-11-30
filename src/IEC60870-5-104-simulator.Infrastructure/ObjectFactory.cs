@@ -73,17 +73,12 @@ namespace IEC60870_5_104_simulator.Infrastructure
 
         /// <summary>
         /// Applies a simulation strategy to compute a value and wraps it into an InformationObject.
-        /// For discrete types (M_SP_*, M_DP_*) under RandomWalk, delegates to random-toggle logic.
-        /// For other modes on discrete types, falls back to purely random.
+        /// Strategies are numeric, so discrete types (M_SP_*, M_DP_*) fall back to purely random.
         /// </summary>
         private InformationObject ApplyStrategy(Iec104DataPoint dp, ISimulationStrategy strategy)
         {
             if (!dp.Iec104DataType.IsAnalogOrStep())
-            {
-                return dp.Mode == SimulationMode.RandomWalk
-                    ? CreateRandomDiscreteObject(dp)
-                    : CreatePurelyRandomObject(dp);
-            }
+                return CreatePurelyRandomObject(dp);
 
             double currentValue = GetCurrentNumericValue(dp);
             double raw = strategy.ComputeValue(dp, currentValue);
@@ -185,28 +180,6 @@ namespace IEC60870_5_104_simulator.Infrastructure
 
                 default:
                     throw new NotImplementedException($"{dp.Iec104DataType} is not implemented");
-            }
-        }
-
-        /// <summary>RandomWalk for discrete M_SP_* and M_DP_* types: randomly toggles the value.</summary>
-        private InformationObject CreateRandomDiscreteObject(Iec104DataPoint dp)
-        {
-            switch (dp.Iec104DataType)
-            {
-                case Iec104DataTypes.M_SP_NA_1:
-                case Iec104DataTypes.M_SP_TA_1:
-                case Iec104DataTypes.M_SP_TB_1:
-                    bool spVal = CreateSinglePointValue(dp.Address);
-                    return _template.GetSinglePoint(dp.Address.ObjectAddress, new IecSinglePointValueObject(spVal), dp.Iec104DataType);
-
-                case Iec104DataTypes.M_DP_NA_1:
-                case Iec104DataTypes.M_DP_TA_1:
-                case Iec104DataTypes.M_DP_TB_1:
-                    IecDoublePointValue dpVal = CreateDoublePointValue(dp.Address);
-                    return _template.GetDoublePoint(dp.Address.ObjectAddress, new IecDoublePointValueObject(dpVal), dp.Iec104DataType);
-
-                default:
-                    throw new NotImplementedException($"{dp.Iec104DataType} RandomWalk discrete is not implemented");
             }
         }
 
