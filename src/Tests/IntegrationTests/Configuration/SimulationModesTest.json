@@ -1,0 +1,129 @@
+{
+  "Iec104Simulation": {
+    "CycleTimeMs": 500,
+    "DataPointConfiguration": {
+      "Measures": [
+        {
+          "Id": "static",
+          "Ca": "101",
+          "Oa": "1",
+          "TypeId": 1,
+          "Mode": "Static",
+          "InitValue": "true"
+        },
+        {
+          "Id": "periodic",
+          "Ca": "102",
+          "Oa": "1",
+          "TypeId": 1,
+          "Mode": "Periodic",
+          "InitValue": "true"
+        },
+        {
+          "Id": "randomwalk",
+          "Ca": "103",
+          "Oa": "1",
+          "TypeId": 13,
+          "Mode": "RandomWalk",
+          "InitValue": "100",
+          "MinValue": 0,
+          "MaxValue": 1000,
+          "FluctuationRate": 5
+        },
+        {
+          "Id": "gaussian",
+          "Ca": "104",
+          "Oa": "1",
+          "TypeId": 13,
+          "Mode": "GaussianNoise",
+          "InitValue": "100",
+          "BaseValue": 100,
+          "FluctuationRate": 5,
+          "MinValue": 0,
+          "MaxValue": 1000
+        },
+        {
+          "Id": "wave",
+          "Ca": "105",
+          "Oa": "1",
+          "TypeId": 13,
+          "Mode": "PeriodicWave",
+          "InitValue": "100",
+          "BaseValue": 100,
+          "WavePeriodSeconds": 3600,
+          "FluctuationRate": 0,
+          "MinValue": 0,
+          "MaxValue": 200
+        },
+        {
+          "Id": "profile",
+          "Ca": "106",
+          "Oa": "1",
+          "TypeId": 13,
+          "Mode": "Profile",
+          "InitValue": "10",
+          "ProfileValues": [ 10.0, 20.0, 30.0, 40.0 ]
+        },
+        {
+          "Id": "energy",
+          "Ca": "107",
+          "Oa": "1",
+          "TypeId": 13,
+          "Mode": "EnergyCounter",
+          "InitValue": "0",
+          "LinkedDataPointId": "power"
+        },
+        {
+          "Id": "ondemand",
+          "Ca": "108",
+          "Oa": "1",
+          "TypeId": 13,
+          "Mode": "CounterOnDemand",
+          "InitValue": "0",
+          "LinkedDataPointId": "power"
+        },
+        {
+          "Id": "commandresp",
+          "Ca": "109",
+          "Oa": "1",
+          "TypeId": 13,
+          "Mode": "CommandResponse",
+          "InitValue": "42"
+        },
+        {
+          "Id": "power",
+          "Ca": "110",
+          "Oa": "1",
+          "TypeId": 13,
+          "Mode": "Static",
+          "InitValue": "1800000"
+        },
+        {
+          "Id": "batched_1",
+          "Ca": "111",
+          "Oa": "1",
+          "TypeId": 13,
+          "Mode": "Periodic",
+          "InitValue": "1"
+        },
+        {
+          "Id": "batched_2",
+          "Ca": "111",
+          "Oa": "2",
+          "TypeId": 13,
+          "Mode": "Periodic",
+          "InitValue": "2"
+        },
+        {
+          "Id": "batched_3",
+          "Ca": "111",
+          "Oa": "3",
+          "TypeId": 13,
+          "Mode": "Periodic",
+          "InitValue": "3"
+        }
+      ],
+      "Commands": []
+    }
+  }
+}
