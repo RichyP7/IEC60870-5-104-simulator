@@ -34,17 +34,22 @@ single-point value. Mismatch is a programming error, not a runtime condition to 
 **Command datapoint** — A datapoint that accepts a command ASDU from the client instead of
 being computed by the tick.
 
-**Response datapoint** — The datapoint a command datapoint mirrors back to the client. Linked
-by address (`ResponseAddress`), resolved at use time, never held as an object reference.
+**Response datapoint** — The datapoint a command datapoint mirrors back to the client. Bound
+once at startup from the configured `ResponseId` and held on the command configuration as
+`SimulatedDataPoint`.
 
 **Tick** — One iteration of the simulation cycle: apply pending writes, compute values,
 emit frames.
 
 ## Architecture
 
-**Registry** — The module that owns which datapoints exist and what their values are. It
-holds the uniqueness of `IecAddress`, the typing rules, and the command→response link.
-Callers ask it; they do not hold or mutate its datapoints.
+**Registry** — The module that owns which measure datapoints exist and what their values are.
+It holds the uniqueness of `IecAddress` and the typing rules. Callers ask it; they do not hold
+or mutate its datapoints.
+
+**Command configuration** — `Iec104ConfigurationService`, the module that owns which command
+datapoints exist and what each one responds with. Separate from the registry because it has
+disjoint callers and no shared write path.
 
 **Freeze** — A datapoint flag meaning the tick skips this datapoint. Used by scenarios to pin
 a value while a fault is active.
