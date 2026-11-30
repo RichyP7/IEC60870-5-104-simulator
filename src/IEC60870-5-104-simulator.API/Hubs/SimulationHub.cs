@@ -27,11 +27,6 @@ namespace IEC60870_5_104_simulator.API.Hubs
 
     public record ScenarioStateDto(string Name, string Status, int RemainingMs);
 
-    public record SimulationStatusDto(
-        double UptimeSeconds,
-        string EngineState,
-        int ActiveIecClients);
-
     /// <summary>Pushed after every simulation cycle that enqueued datapoint values for IEC-104 clients.</summary>
     public record CycleSentDto(
         int SentCount,

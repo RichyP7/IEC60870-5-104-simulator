@@ -41,15 +41,7 @@ public class DataPointConfigService
 
     public bool DeleteDataPoint(int idStationary, int idObject)
     {
-        var address = new IecAddress(idStationary, idObject);
-        try
-        {
-            return _registry.Remove(address);
-        }
-        catch (KeyNotFoundException)
-        {
-            return false;
-        }
+        return _registry.Remove(new IecAddress(idStationary, idObject));
     }
 
     /// <summary>

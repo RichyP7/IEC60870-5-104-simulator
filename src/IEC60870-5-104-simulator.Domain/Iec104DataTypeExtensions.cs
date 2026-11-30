@@ -39,13 +39,6 @@ public static class Iec104DataTypeExtensions
     // -----------------------------------------------------------------------
 
     /// <summary>
-    /// True when the stored value is an integer — covers step positions (M_ST_*)
-    /// and scaled measurements (M_ME_NB/TB/TE).
-    /// </summary>
-    public static bool IsIntegerValue(this Iec104DataTypes t) =>
-        t.IsStepPosition() || t.IsScaledMeasurement();
-
-    /// <summary>
     /// True when the stored value is a float — covers short float (M_ME_NC/TC/TF)
     /// and normalised measurements (M_ME_NA/TA/ND).
     /// </summary>

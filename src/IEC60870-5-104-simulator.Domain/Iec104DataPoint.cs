@@ -12,7 +12,6 @@ namespace IEC60870_5_104_simulator.Domain
         public SimulationMode Mode { get; set; }
         public string InitString { get; set; } = string.Empty;
         public float[]? ProfileValues { get; set; }
-        public int ProfileIndex { get; set; }
 
         // Simulation realism metadata
         public double? BaseValue { get; set; }

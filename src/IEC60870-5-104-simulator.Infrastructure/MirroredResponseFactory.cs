@@ -2,7 +2,6 @@
 using IEC60870_5_104_simulator.Domain.Interfaces;
 using IEC60870_5_104_simulator.Domain.ValueTypes;
 using IEC60870_5_104_simulator.Infrastructure.Interfaces;
-using lib60870;
 using lib60870.CS101;
 
 namespace IEC60870_5_104_simulator.Infrastructure
@@ -104,16 +103,6 @@ namespace IEC60870_5_104_simulator.Infrastructure
         private bool CreateMirroredSinglePointValue(InformationObject sentCommand, IecAddress address)
         {
             return ((IecSinglePointValueObject)registry.Get(address).Value).Value;
-        }
-
-        private CP56Time2a GetCP56Now()
-        {
-            return new lib60870.CP56Time2a(DateTime.Now);
-        }
-
-        private CP24Time2a GetCP24Now()
-        {
-            return new lib60870.CP24Time2a(DateTime.Now.Minute, DateTime.Now.Second, DateTime.Now.Millisecond);
         }
 
         private int CreateAdjustedStepValue(InformationObject commands, IecAddress address)

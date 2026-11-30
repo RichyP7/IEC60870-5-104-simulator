@@ -45,9 +45,5 @@ public class DataPointValuesController : ControllerBase
         {
             return NotFound();
         }
-        catch (InvalidCastException)
-        {
-            return BadRequest("Supplied value to send is invalid");
-        }
     }
 }
