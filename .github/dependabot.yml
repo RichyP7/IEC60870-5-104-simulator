@@ -26,11 +26,27 @@ updates:
       interval: "weekly"
       day: "monday"
     groups:
+      # One PR for all Angular minor/patch bumps. Major bumps are ignored below.
       angular:
         patterns: ["@angular/*"]
+        update-types: ["minor", "patch"]
       npm-minor-patch:
         update-types: ["minor", "patch"]
         exclude-patterns: ["@angular/*"]
+    ignore:
+      # Angular majors are upgraded manually on purpose: framework, CLI and
+      # build tooling must be bumped together and match each other, and each
+      # Angular major only supports a specific TypeScript/zone.js range.
+      - dependency-name: "@angular/*"
+        update-types: ["version-update:semver-major"]
+      # PrimeNG majors follow the Angular major (e.g. primeng 22 needs Angular 22).
+      - dependency-name: "primeng"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@primeng/themes"
+        update-types: ["version-update:semver-major"]
+      # TypeScript majors are driven by the Angular version, not by us.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   # GitHub Actions used in workflows
   - package-ecosystem: "github-actions"
